@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="atlas">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mutual fund screener · MFIndex</title>
+  <link rel="stylesheet" href="styles.css?v=accent3" />
+  <link rel="stylesheet" href="css/components.css?v=accent3" />
+  <link rel="stylesheet" href="css/pages.css?v=v12" />
+</head>
+<body>
+  <header id="siteHeader"></header>
+
+  <main id="mainContent" class="page-shell page-shell--wide">
+    <div id="screenerFatal"></div>
+
+    <div class="screener-top">
+        <button type="button" id="railToggle" aria-controls="desktopFilterRail" aria-expanded="true" aria-label="Hide filters" title="Hide filters">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 6h13M3 12h8M3 18h13M21 8l-4 4 4 4"/>
+          </svg>
+        </button>
+      <h1>Mutual fund screener</h1>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-sm mobile-filter-btn" id="btnOpenMobileFilters">Filters <span id="mobFilterCount"></span></button>
+        <div class="views-menu-wrap">
+          <button type="button" class="btn btn-sm" id="btnViewsMenu" aria-expanded="false" aria-haspopup="menu" aria-controls="viewsMenuDrop">Views <span id="viewsCountBadge"></span> ▾</button>
+          <div class="views-menu" id="viewsMenuDrop" role="menu"></div>
+        </div>
+        <button type="button" class="btn btn-sm" id="btnSaveView">Save view</button>
+        <button type="button" class="btn btn-sm" id="btnExportCsv">Export CSV</button>
+      </div>
+    </div>
+
+    <div class="screener-layout">
+      <!-- Desktop sticky left filter rail -->
+      <aside class="filter-rail" aria-label="Screener filters">
+        <div id="desktopFilterRail">
+          <div class="skel" style="height:420px;"></div>
+        </div>
+        <div id="railResize" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Filter panel width" aria-controls="desktopFilterRail" title="Click to widen, drag or use arrow keys to resize · Double-click to reset"></div>
+      </aside>
+
+      <!-- Main results column -->
+      <section style="min-width:0;" aria-label="Screener results">
+        <div class="screener-utility">
+          <div class="screener-count-line">
+            <strong id="resultCount" class="num" style="font-size:15px;font-weight:600;">Loading…</strong>
+            <span id="scopeSummary" class="subtle"></span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm" id="btnToggleQuery" aria-expanded="false" aria-controls="queryDrawer">Query</button>
+            <button type="button" class="btn btn-sm" id="btnToggleSort" aria-expanded="false" aria-controls="sortDrawer">Sort</button>
+            <button type="button" class="btn btn-sm" id="btnToggleCols" aria-expanded="false" aria-controls="colsDrawer">Columns</button>
+          </div>
+        </div>
+
+        <div class="chip-strip" id="activeChips" style="display:none;"></div>
+
+        <!-- On-demand Query DSL drawer -->
+        <div class="dsl-drawer" id="queryDrawer" style="display:none;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+            <label for="dslInput" style="font-weight:600;font-size:13.5px;">Effective query (two-way with Filters)</label>
+            <button type="button" class="btn btn-sm btn-ghost" id="btnDslHelp">Syntax help</button>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;">
+            <textarea id="dslInput" class="textarea mono" rows="2" maxlength="2048" spellcheck="false" style="flex:1 1 320px;font-size:13px;" aria-describedby="dslError"></textarea>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-sm btn-primary" id="btnDslApply">Apply</button>
+              <button type="button" class="btn btn-sm" id="btnDslCancel">Cancel</button>
+            </div>
+          </div>
+          <div id="dslError" role="alert" style="color:var(--neg);font-size:12.5px;margin-top:6px;display:none;"></div>
+          <div id="dslHelpPanel" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink-secondary);line-height:19px;"></div>
+        </div>
+
+        <!-- On-demand Sort drawer -->
+        <div class="dsl-drawer" id="sortDrawer" style="display:none;">
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;">
+              Primary
+              <select class="select" id="sortPrimaryField" style="height:34px;"></select>
+              <select class="select" id="sortPrimaryDir" style="height:34px;">
+                <option value="desc">Descending</option>
+                <option value="asc">Ascending</option>
+              </select>
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;">
+              Then by
+              <select class="select" id="sortSecondaryField" style="height:34px;"></select>
+              <select class="select" id="sortSecondaryDir" style="height:34px;">
+                <option value="asc">Ascending</option>
+                <option value="desc">Descending</option>
+              </select>
+            </label>
+            <button type="button" class="btn btn-sm btn-primary" id="btnApplySort">Apply sort</button>
+            <button type="button" class="btn btn-sm btn-ghost" id="btnClearSort">Default (Name ↑)</button>
+          </div>
+          <div class="subtle" style="margin-top:6px;">Missing values always sort last. Ties break by numeric AMFI code.</div>
+        </div>
+
+        <!-- On-demand Columns drawer -->
+        <div class="dsl-drawer" id="colsDrawer" style="display:none;"></div>
+
+        <!-- Selection bar (only visible when >=1 checked) -->
+        <div class="selection-bar" id="selectionBar" style="display:none;"></div>
+
+        <!-- Metric tabs (Category Explorer pill-button row) -->
+        <div class="screener-tabs-row">
+          <div class="screener-tab-btns" role="tablist" id="metricTabs"></div>
+          <span class="subtle" id="tabClockNote" style="padding:4px 2px;font-size:12px;"></span>
+        </div>
+        <div id="moreSubBar" class="screener-sub-bar" style="display:none;"></div>
+
+        <!-- Results table -->
+        <div class="screener-table-wrap">
+          <div class="table-scroll" id="screenerTableScroll">
+            <div style="padding:20px;"><div class="skel" style="height:300px;"></div></div>
+          </div>
+          <div class="pagination-bar" id="paginationBar"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Mobile left-opening Filter Sheet -->
+  <div class="sheet-backdrop" id="filterSheetBackdrop"></div>
+  <aside class="sheet-panel" id="filterSheet" role="dialog" aria-modal="true" aria-label="Screener filters">
+    <div class="sheet-head">
+      <strong>Filters</strong>
+      <button type="button" class="btn btn-sm btn-ghost" id="btnCloseSheet">Cancel</button>
+    </div>
+    <div class="sheet-body" id="mobileFilterMount"></div>
+    <div class="sheet-foot">
+      <button type="button" class="btn btn-sm" id="btnSheetReset">Reset</button>
+      <button type="button" class="btn btn-sm btn-primary" id="btnSheetApply">Apply</button>
+    </div>
+  </aside>
+
+  <footer id="siteFooter"></footer>
+
+  <script src="js/finance.js"></script>
+  <script src="js/security.js"></script>
+  <script type="module" src="js/ui/rail.mjs?v=v12"></script>
+  <script type="module" src="js/pages/screener.mjs?v=v12"></script>
+</body>
+</html>

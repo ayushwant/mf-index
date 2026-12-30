@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="atlas">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Explore mutual funds · MFIndex</title>
+  <link rel="stylesheet" href="styles.css?v=accent3" />
+  <link rel="stylesheet" href="css/components.css?v=accent3" />
+  <link rel="stylesheet" href="css/pages.css?v=v12" />
+</head>
+<body>
+  <header id="siteHeader"></header>
+
+  <main id="mainContent" class="page-shell">
+    <div id="homeFatal"></div>
+
+    <section class="home-hero" aria-labelledby="homeTitle">
+      <h1 id="homeTitle">Explore mutual funds</h1>
+      <div class="home-search-wrap" id="homeSearchMount"></div>
+      <div class="shortcut-grid" id="shortcutGrid" aria-label="Category shortcuts">
+        <div class="skel" style="height:126px;"></div>
+        <div class="skel" style="height:126px;"></div>
+        <div class="skel" style="height:126px;"></div>
+        <div class="skel" style="height:126px;"></div>
+        <div class="skel" style="height:126px;"></div>
+        <div class="skel" style="height:126px;"></div>
+      </div>
+    </section>
+
+    <div class="home-history" id="homeHistory" hidden>
+      <label>Category data
+        <select class="select" id="homePlan">
+          <option value="Direct">Direct Growth</option>
+          <option value="Regular">Regular Growth</option>
+        </select>
+      </label>
+      <button type="button" class="history-link" id="open20">View 20 years of Regular Growth →</button>
+      <a id="preset20y" href="screener.html?q=plan%3Aregular+has%3Amonthly20y&amp;tab=returns&amp;cols=cat,monthly20y,monthly15y,monthly10y,monthly5y,ter">Funds with 20 years of data →</a>
+    </div>
+
+    <section class="home-mid-grid" aria-label="Category performance and research tools">
+      <div id="homeChartWrap">
+        <div class="chart-card"><div class="skel" style="height:340px;"></div></div>
+      </div>
+
+      <aside class="panel panel-pad" aria-labelledby="toolsHeading">
+        <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px;">
+          <h2 id="toolsHeading">Research tools</h2>
+
+        </div>
+        <div class="tool-list" id="toolList">
+          <a class="tool-row" href="screener.html">
+            <span class="tool-icon teal" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7v6l-4 2v-8z"/></svg></span>
+            <div>
+              <div class="tool-row-title">Screener</div>
+              <div class="tool-row-desc">Filter funds by cost, return, risk or your own rules.</div>
+            </div>
+            <span class="tool-arrow" aria-hidden="true">→</span>
+          </a>
+          <a class="tool-row" href="compare.html">
+            <span class="tool-icon indigo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h16l-4-4m6 12H5l4 4"/></svg></span>
+            <div>
+              <div class="tool-row-title">Compare funds</div>
+              <div class="tool-row-desc">Compare 2–5 plans across identical dates and cash flows.</div>
+            </div>
+            <span class="tool-arrow" aria-hidden="true">→</span>
+          </a>
+          <a class="tool-row" href="backtest.html">
+            <span class="tool-icon amber" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6m-5 0v7L4 19q-.5 2 2 2h12q2.5 0 2-2l-6-9V3M8 14h8"/></svg></span>
+            <div>
+              <div class="tool-row-title">Portfolio Lab</div>
+              <div class="tool-row-desc">Build and compare up to 20 hypothetical portfolios.</div>
+            </div>
+            <span class="tool-arrow" aria-hidden="true">→</span>
+          </a>
+          <a class="tool-row" href="categories.html">
+            <span class="tool-icon blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></span>
+            <div>
+              <div class="tool-row-title">Category Explorer</div>
+              <div class="tool-row-desc">See how returns vary within a category.</div>
+            </div>
+            <span class="tool-arrow" aria-hidden="true">→</span>
+          </a>
+        </div>
+      </aside>
+    </section>
+
+    <div id="homeSavedStrip" class="home-saved-strip" style="display:none;" aria-label="Saved views and recent items"></div>
+
+    <section class="panel panel-pad" aria-labelledby="catReturnsHeading">
+      <div class="section-head">
+        <div>
+          <h2 id="catReturnsHeading">Category returns</h2>
+          <p class="subtle" id="catReturnsSub" style="margin:2px 0 0;">Median completed-month returns for Direct Growth cohorts.</p>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div class="seg-group" role="group" aria-label="Category returns view">
+            <button type="button" class="seg-btn active" data-home-view="trailing" aria-pressed="true">Trailing</button>
+            <button type="button" class="seg-btn" data-home-view="calendar" aria-pressed="false">Calendar years</button>
+          </div>
+          <a class="btn btn-sm" href="screener.html" id="homeOpenScreenerBtn">Open screener →</a>
+        </div>
+      </div>
+
+      <div class="table-scroll" id="homeCatTableWrap">
+        <div class="skel" style="height:260px;"></div>
+      </div>
+
+      <p class="subtle" id="homeLineage" hidden>Some codes classified as Direct today include NAVs from before 2013. <a href="methodology.html#history">How to read long histories</a></p>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--line);">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--ink-secondary);">
+          <span>Try a filter</span>
+          <a class="pill" id="preset10y" href="screener.html?q=plan%3Adirect+option%3Agrowth+status%3Aactive+seg%3Afalse+anom%3Afalse+group%3Aequity+history%3E%3D120">10 years of monthly data</a>
+          <a class="pill" id="presetIdx" href="screener.html?q=plan%3Adirect+option%3Agrowth+status%3Aactive+seg%3Afalse+anom%3Afalse+group%3A%22Index%20%2F%20ETF%22+ter%3C%3D0.35">Index / ETF · TER ≤ 0.35%</a>
+        </div>
+        <span class="subtle" id="homeClocksLine"></span>
+      </div>
+    </section>
+
+    <section id="recentSection" style="display:none;margin-top:28px;" aria-labelledby="recentHeading">
+      <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;">
+        <h3 id="recentHeading">Recent on this device</h3>
+        <a href="backtest.html" id="resumeLabLink" style="display:none;font-size:13.5px;">Resume Portfolio Lab draft →</a>
+      </div>
+      <div class="recent-strip" id="recentStrip"></div>
+    </section>
+  </main>
+
+  <footer id="siteFooter"></footer>
+
+  <script type="module" src="js/pages/home.mjs?v=v12"></script>
+</body>
+</html>

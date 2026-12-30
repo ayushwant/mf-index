@@ -1,0 +1,16 @@
+# Generated web releases and runtime pointer (built by scripts/build_web_snapshot.mjs)
+app/releases/
+app/current.json
+
+# Large local data archives & raw/model bundles (kept intact on disk, never committed)
+data/
+app/data/
+
+# Local backups, QA captures & scratch outputs
+backups/
+qa/
+node_modules/
+*.tmp
+.DS_Store
+__pycache__/
+*.pyc
