@@ -158,6 +158,7 @@ function openFundPickerModal(replaceIdx = null, opener = document.activeElement)
 
   const ctrl = mountGroupedSearch(backdrop.querySelector("#cmpPickerMount"), {
     fundsOnly: true,
+    dropdown: false,
     pinnedReleaseId: pinnedRelease,
     placeholder: "Search active fund name, code, or ISIN…",
     loadData: () => Promise.resolve(core),
