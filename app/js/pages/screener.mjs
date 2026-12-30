@@ -57,8 +57,8 @@ let state = {
   density: getDensity(),
   filterSearch: "",
   amcSearch: "",
-  expandedGroups: new Set(["plan", "fundtype", "themes", "musthaves"]),
-  expandedTreeGroups: new Set(),
+  expandedGroups: new Set(["plan", "fundtype", "musthaves"]),
+  expandedTreeGroups: new Set(["equity"]),
   perfPeriod: "5y",
   perfMode: "lumpsum", // lumpsum | sip
   countPre2013: false,
@@ -394,6 +394,30 @@ function buildFilterRailHtml(targetPrefix) {
   const selTreeCats = getPositiveSet("treeCat");
   const selTreeGrps = getPositiveSet("treeGroup");
   const selRisks = getPositiveSet("riskLevel");
+  const riskSelIndices = selRisks.size
+    ? RISK_LEVELS.map((l, i) => selRisks.has(l) ? i : -1).filter((i) => i >= 0)
+    : [];
+  const riskMinIdx = riskSelIndices.length ? Math.min(...riskSelIndices) : 0;
+  const riskMaxIdx = riskSelIndices.length ? Math.max(...riskSelIndices) : RISK_LEVELS.length - 1;
+  const riskActive = riskSelIndices.length > 0 && !(riskMinIdx === 0 && riskMaxIdx === RISK_LEVELS.length - 1);
+  const riskRangeLbl = !riskActive
+    ? "Any (Low → Very High)"
+    : (riskMinIdx === riskMaxIdx ? RISK_LEVELS[riskMinIdx] : `${RISK_LEVELS[riskMinIdx]} → ${RISK_LEVELS[riskMaxIdx]}`);
+  const riskFillLeft = (riskMinIdx / (RISK_LEVELS.length - 1)) * 100;
+  const riskFillWidth = ((riskMaxIdx - riskMinIdx) / (RISK_LEVELS.length - 1)) * 100;
+
+  const terMinRaw = getNumericBound("ter", ">=");
+  const terMaxRaw = getNumericBound("ter", "<=");
+  const terActive = terMinRaw !== "" || terMaxRaw !== "";
+  const terSliderMin = terMinRaw !== "" ? Math.max(0, Math.min(3, Number(terMinRaw))) : 0;
+  const terSliderMax = terMaxRaw !== "" ? Math.max(0, Math.min(3, Number(terMaxRaw))) : 3;
+  const terFillLeft = (terSliderMin / 3) * 100;
+  const terFillWidth = Math.max(0, ((terSliderMax - terSliderMin) / 3) * 100);
+
+  const aumVal = getNumericBound("aum", ">=");
+  const histVal = getNumericBound("history", ">=");
+  const aumActive = aumVal !== "";
+  const histActive = histVal !== "";
   const isIndexClause = state.ast.clauses.find((c) => c.field === "isIndex");
   const isLockedClause = state.ast.clauses.find((c) => c.field === "isLocked");
   const trackedIdxClause = state.ast.clauses.find((c) => c.field === "trackedIndex" && !c.negated);
@@ -551,17 +575,33 @@ function buildFilterRailHtml(targetPrefix) {
       id: "riskometer",
       label: "Riskometer",
       keys: ["risk", "riskometer", "low", "moderate", "high", "very high"],
-      meta: selRisks.size ? `${selRisks.size}` : "",
+      meta: riskActive ? (riskMinIdx === riskMaxIdx ? RISK_LEVELS[riskMinIdx] : `${RISK_LEVELS[riskMinIdx]}–${RISK_LEVELS[riskMaxIdx]}`) : "",
       body: hasTax ? `
-        <div class="risk-grid">
-          ${RISK_LEVELS.map((rl) => `
-            <button type="button" class="risk-btn${selRisks.has(rl) ? " active" : ""}" data-risk-btn="${escapeHtml(rl)}">
-              <span>${escapeHtml(rl)}</span>
-              <span class="facet-count" style="font-size:11px;">${riskCounts.get(rl) || 0}</span>
-            </button>
-          `).join("")}
+        <div class="filter-tog-block">
+          <div class="filter-tog-row">
+            <label><input type="checkbox" data-ftog="risk" ${riskActive ? "checked" : ""} /> Filter by Riskometer</label>
+            <span class="subtle" style="font-size:11px;">${unclassifiedRisk.toLocaleString("en-IN")} n/a</span>
+          </div>
+          ${riskActive ? `
+            <div class="filter-tog-body">
+              <div class="risk-range-head">
+                <strong style="color:var(--ink);font-weight:500;" data-risk-label>${escapeHtml(riskRangeLbl)}</strong>
+              </div>
+              <div class="dual-range" data-risk-dual>
+                <div class="dual-range-track"></div>
+                <div class="dual-range-fill" data-risk-fill style="left:${riskFillLeft}%;width:${riskFillWidth}%;"></div>
+                <input type="range" min="0" max="${RISK_LEVELS.length - 1}" step="1" value="${riskMinIdx}" data-risk-min aria-label="Minimum Riskometer level" />
+                <input type="range" min="0" max="${RISK_LEVELS.length - 1}" step="1" value="${riskMaxIdx}" data-risk-max aria-label="Maximum Riskometer level" />
+              </div>
+              <div class="risk-range-ticks" aria-hidden="true">
+                <span>Low</span><span>Mod</span><span>Mod High</span><span>V. High</span>
+              </div>
+              <div class="subtle" style="font-size:11px;margin-top:5px;">
+                ${RISK_LEVELS.map((rl, i) => `${i >= riskMinIdx && i <= riskMaxIdx ? `<strong style="color:var(--ink);">${escapeHtml(rl.replace("Low to Moderate", "L-M").replace("Moderately High", "Mod H").replace("Very High", "V.High"))}</strong>` : escapeHtml(rl.replace("Low to Moderate", "L-M").replace("Moderately High", "Mod H").replace("Very High", "V.High"))}: ${riskCounts.get(rl) || 0}`).join(" · ")}
+              </div>
+            </div>
+          ` : `<div class="subtle" style="font-size:11.5px;padding-left:21px;">Tick to set a min–max SEBI risk range.</div>`}
         </div>
-        <div class="subtle" style="font-size:11.5px;margin-top:4px;">${unclassifiedRisk.toLocaleString("en-IN")} plans have no parsed SSD riskometer label.</div>
       ` : `<div class="subtle">Unavailable on this older pinned release.</div>`
     },
     {
@@ -590,23 +630,66 @@ function buildFilterRailHtml(targetPrefix) {
       id: "musthaves",
       label: "Must-haves",
       keys: ["ter", "expense", "fee", "cost", "aum", "size", "history", "months", "age", "years", "pre-2013", "regular"],
-      meta: getNumericBound("ter", "<=") ? `TER ≤ ${getNumericBound("ter", "<=")}%` : "",
+      meta: [terActive ? "TER" : "", aumActive ? "AUM" : "", histActive ? "Hist" : ""].filter(Boolean).join(" · "),
       body: `
-        <div class="subtle" style="font-size:12px;">Expense ratio (TER %)</div>
-        <div style="display:flex;align-items:center;gap:6px;">
-          <input type="number" class="input num" data-num="ter:>=" placeholder="Min" step="0.05" min="0" max="10" value="${escapeHtml(getNumericBound("ter", ">="))}" style="width:100%;height:31px;" aria-label="Minimum TER percent" />
-          <span class="subtle">to</span>
-          <input type="number" class="input num" data-num="ter:<=" placeholder="Max" step="0.05" min="0" max="10" value="${escapeHtml(getNumericBound("ter", "<="))}" style="width:100%;height:31px;" aria-label="Maximum TER percent" />
+        <div class="filter-tog-block">
+          <div class="filter-tog-row">
+            <label><input type="checkbox" data-ftog="ter" ${terActive ? "checked" : ""} /> Expense ratio (TER %)</label>
+            ${terActive ? `<span class="subtle" style="font-size:11.5px;">${terMinRaw || "0"}–${terMaxRaw || "3+"}%</span>` : ""}
+          </div>
+          ${terActive ? `
+            <div class="filter-tog-body">
+              <div class="dual-range" data-ter-dual>
+                <div class="dual-range-track"></div>
+                <div class="dual-range-fill" data-ter-fill style="left:${terFillLeft}%;width:${terFillWidth}%;"></div>
+                <input type="range" min="0" max="3" step="0.05" value="${terSliderMin}" data-ter-min aria-label="Minimum TER slider" />
+                <input type="range" min="0" max="3" step="0.05" value="${terSliderMax}" data-ter-max aria-label="Maximum TER slider" />
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <input type="number" class="input num" data-num="ter:>=" placeholder="Min" step="0.05" min="0" max="10" value="${escapeHtml(terMinRaw)}" style="width:100%;height:30px;" aria-label="Minimum TER percent" />
+                <span class="subtle">to</span>
+                <input type="number" class="input num" data-num="ter:<=" placeholder="Max" step="0.05" min="0" max="10" value="${escapeHtml(terMaxRaw)}" style="width:100%;height:30px;" aria-label="Maximum TER percent" />
+              </div>
+            </div>
+          ` : ""}
         </div>
-        <div class="subtle" style="font-size:12px;margin-top:6px;">Fund size / AUM (₹ Cr) <span style="opacity:0.8;">(~3% disclosed)</span></div>
-        <input type="number" class="input num" data-num="aum:>=" placeholder="Min ₹ Cr (e.g. 5000)" step="500" min="0" value="${escapeHtml(getNumericBound("aum", ">="))}" style="width:100%;height:31px;" />
-        <div class="subtle" style="font-size:12px;margin-top:6px;">Min history (completed months)</div>
-        <input type="number" class="input num" data-num="history:>=" placeholder="e.g. 60 for 5Y, 120 for 10Y" min="0" max="300" step="12" value="${escapeHtml(getNumericBound("history", ">="))}" style="width:100%;height:31px;" />
-        <label class="facet-row" style="margin-top:6px;">
-          <input type="checkbox" data-pre2013 ${state.countPre2013 ? "checked" : ""} ${hasTax ? "" : "disabled"} />
-          <span style="font-size:12.5px;">Count Regular-plan history before 2013</span>
-        </label>
-        ${state.countPre2013 ? `<div class="subtle" style="font-size:11px;color:var(--accent-strong);">Showing spliced Reg→Dir returns where a verified twin exists (tagged per row).</div>` : ""}
+
+        <div class="filter-tog-block">
+          <div class="filter-tog-row">
+            <label><input type="checkbox" data-ftog="aum:>=" data-ftog-def="1000" ${aumActive ? "checked" : ""} /> Min fund size / AUM (₹ Cr)</label>
+            <span class="subtle" style="font-size:11px;opacity:0.8;">~3%</span>
+          </div>
+          ${aumActive ? `
+            <div class="filter-tog-body">
+              <div class="slider-field-row">
+                <input type="range" class="range-slider" min="0" max="100000" step="500" value="${Math.min(100000, Math.max(0, Number(aumVal)))}" data-sync-slider="aum:>=" aria-label="Minimum AUM slider" />
+                <input type="number" class="input num" data-num="aum:>=" placeholder="₹ Cr" step="500" min="0" value="${escapeHtml(aumVal)}" style="width:100%;height:30px;padding:0 6px;" aria-label="Minimum AUM in crore" />
+              </div>
+            </div>
+          ` : ""}
+        </div>
+
+        <div class="filter-tog-block">
+          <div class="filter-tog-row">
+            <label><input type="checkbox" data-ftog="history:>=" data-ftog-def="60" ${histActive ? "checked" : ""} /> Min history (months)</label>
+            ${histActive ? `<span class="subtle" style="font-size:11.5px;">${(Number(histVal) / 12).toFixed(Number(histVal) % 12 === 0 ? 0 : 1)} yrs</span>` : ""}
+          </div>
+          ${histActive ? `
+            <div class="filter-tog-body">
+              <div class="slider-field-row">
+                <input type="range" class="range-slider" min="0" max="240" step="12" value="${Math.min(240, Math.max(0, Number(histVal)))}" data-sync-slider="history:>=" aria-label="Minimum completed months slider" />
+                <input type="number" class="input num" data-num="history:>=" placeholder="mo" min="0" max="300" step="12" value="${escapeHtml(histVal)}" style="width:100%;height:30px;padding:0 6px;" aria-label="Minimum history in months" />
+              </div>
+            </div>
+          ` : ""}
+        </div>
+
+        <div class="filter-tog-block">
+          <div class="filter-tog-row">
+            <label><input type="checkbox" data-pre2013 ${state.countPre2013 ? "checked" : ""} ${hasTax ? "" : "disabled"} /> Count Regular-plan history before 2013</label>
+          </div>
+          ${state.countPre2013 ? `<div class="subtle" style="font-size:11px;color:var(--accent-strong);padding-left:21px;">Showing spliced Reg→Dir returns where a verified twin exists (tagged per row).</div>` : ""}
+        </div>
       `
     },
     {
@@ -614,35 +697,46 @@ function buildFilterRailHtml(targetPrefix) {
       label: "Performance",
       keys: ["return", "cagr", "sip", "beat", "category", "benchmark", "top half", "drawdown", "alpha", "ddm", "rolling"],
       meta: `${pPer.toUpperCase()} · ${state.perfMode === "sip" ? "SIP" : "Lump"}`,
-      body: `
-        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:4px;">
-          ${["1y", "3y", "5y", "7y", "10y", "15y", "20y"].map((hk) => `
-            <button type="button" class="btn btn-sm${pPer === hk ? " btn-soft" : ""}" style="min-height:26px;padding:0 7px;font-size:11.5px;" data-perf-per="${hk}">${hk.toUpperCase()}</button>
-          `).join("")}
-        </div>
-        <div class="seg-pair" style="margin-bottom:6px;">
-          <button type="button" class="seg-choice${state.perfMode === "lumpsum" ? " active" : ""}" style="min-height:28px;font-size:12px;" data-perf-mode="lumpsum">Lump sum</button>
-          <button type="button" class="seg-choice${state.perfMode === "sip" ? " active" : ""}" style="min-height:28px;font-size:12px;" data-perf-mode="sip">SIP XIRR</button>
-        </div>
-        <label class="subtle" style="font-size:12px;">Min ${pPer.toUpperCase()} ${state.perfMode === "sip" ? "SIP XIRR" : (state.countPre2013 && ["5y", "10y", "15y", "20y"].includes(pPer) ? "CAGR (incl. pre-2013)" : "month-end CAGR")} (%)
-          <input type="number" class="input num" data-num="${pRetField}:>=" placeholder="e.g. 12" step="1" value="${escapeHtml(getNumericBound(pRetField, ">="))}" style="width:100%;height:31px;" />
-        </label>
-        <label class="subtle" style="font-size:12px;margin-top:4px;">Beats category in ≥ X% rolling periods
-          <input type="number" class="input num" data-num="${pBeatCatField}:>=" placeholder="e.g. 60" min="0" max="100" step="5" value="${escapeHtml(getNumericBound(pBeatCatField, ">="))}" style="width:100%;height:31px;" />
-        </label>
-        <label class="subtle" style="font-size:12px;margin-top:4px;">Beats benchmark proxy in ≥ X% rolling
-          <input type="number" class="input num" data-num="${pBeatBenField}:>=" placeholder="e.g. 50" min="0" max="100" step="5" value="${escapeHtml(getNumericBound(pBeatBenField, ">="))}" style="width:100%;height:31px;" />
-        </label>
-        <label class="subtle" style="font-size:12px;margin-top:4px;">Top half of category in ≥ X% of years
-          <input type="number" class="input num" data-num="${pTopHalfField}:>=" placeholder="e.g. 60" min="0" max="100" step="10" value="${escapeHtml(getNumericBound(pTopHalfField, ">="))}" style="width:100%;height:31px;" />
-        </label>
-        <label class="subtle" style="font-size:12px;margin-top:4px;">Worst fall no deeper than (%)
-          <input type="number" class="input num" data-num="ddm:>=" placeholder="e.g. -35" step="5" max="0" min="-100" value="${escapeHtml(getNumericBound("ddm", ">="))}" style="width:100%;height:31px;" />
-        </label>
-        <label class="subtle" style="font-size:12px;margin-top:4px;">Min 3Y Alpha vs Nifty 50 proxy (%)
-          <input type="number" class="input num" data-num="alpha3y:>=" placeholder="e.g. 1" step="0.5" value="${escapeHtml(getNumericBound("alpha3y", ">="))}" style="width:100%;height:31px;" />
-        </label>
-      `
+      body: (() => {
+        const sliderRow = (label, field, min, max, step, placeholder, defaultOnVal) => {
+          const raw = getNumericBound(field, ">=");
+          const isOn = raw !== "";
+          const cur = isOn ? Math.min(max, Math.max(min, Number(raw))) : defaultOnVal;
+          return `
+            <div class="filter-tog-block">
+              <div class="filter-tog-row">
+                <label><input type="checkbox" data-ftog="${field}:>=" data-ftog-def="${defaultOnVal}" ${isOn ? "checked" : ""} /> ${label}</label>
+                ${isOn ? `<span class="subtle" style="font-size:11.5px;">≥ ${escapeHtml(raw)}%</span>` : ""}
+              </div>
+              ${isOn ? `
+                <div class="filter-tog-body">
+                  <div class="slider-field-row">
+                    <input type="range" class="range-slider" min="${min}" max="${max}" step="${step}" value="${cur}" data-sync-slider="${field}:>=" aria-label="${label}" />
+                    <input type="number" class="input num" data-num="${field}:>=" placeholder="${placeholder}" step="${step}" min="${min}" max="${max === 100 && field !== "alpha3y" ? 100 : (field === "ddm" ? 0 : "")}" value="${escapeHtml(raw)}" style="width:100%;height:30px;padding:0 6px;" aria-label="${label} value" />
+                  </div>
+                </div>
+              ` : ""}
+            </div>
+          `;
+        };
+        return `
+          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:5px;">
+            ${["1y", "3y", "5y", "7y", "10y", "15y", "20y"].map((hk) => `
+              <button type="button" class="btn btn-sm${pPer === hk ? " btn-soft" : ""}" style="min-height:26px;padding:0 7px;font-size:11.5px;" data-perf-per="${hk}">${hk.toUpperCase()}</button>
+            `).join("")}
+          </div>
+          <div class="seg-pair" style="margin-bottom:6px;">
+            <button type="button" class="seg-choice${state.perfMode === "lumpsum" ? " active" : ""}" style="min-height:28px;font-size:12px;" data-perf-mode="lumpsum">Lump sum</button>
+            <button type="button" class="seg-choice${state.perfMode === "sip" ? " active" : ""}" style="min-height:28px;font-size:12px;" data-perf-mode="sip">SIP XIRR</button>
+          </div>
+          ${sliderRow(`Min ${pPer.toUpperCase()} ${state.perfMode === "sip" ? "SIP XIRR" : (state.countPre2013 && ["5y", "10y", "15y", "20y"].includes(pPer) ? "CAGR (pre-13)" : "CAGR")} (%)`, pRetField, -20, 40, 1, "%", 10)}
+          ${sliderRow("Beats category ≥ % rolling", pBeatCatField, 0, 100, 5, "%", 50)}
+          ${sliderRow("Beats benchmark proxy ≥ %", pBeatBenField, 0, 100, 5, "%", 50)}
+          ${sliderRow("Top half of category ≥ % yrs", pTopHalfField, 0, 100, 10, "%", 50)}
+          ${sliderRow("Worst fall no deeper than (%)", "ddm", -80, 0, 5, "%", -35)}
+          ${sliderRow("Min 3Y Alpha vs N50 proxy (%)", "alpha3y", -10, 15, 0.5, "%", 0)}
+        `;
+      })()
     },
     {
       id: "advanced",
@@ -827,9 +921,127 @@ function bindRailEvents(container, prefix) {
     });
   });
 
-  container.querySelectorAll("[data-risk-btn]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      togglePositiveClauseValue("riskLevel", btn.dataset.riskBtn);
+  // Per-filter tick/untick checkboxes (enable with sensible default, untick clears clause cleanly!)
+  container.querySelectorAll("[data-ftog]").forEach((chk) => {
+    chk.addEventListener("change", (e) => {
+      const spec = chk.dataset.ftog;
+      if (spec === "risk") {
+        if (e.target.checked) setClauseValues("riskLevel", RISK_LEVELS.slice(0, 4), false);
+        else setClauseValues("riskLevel", [], false);
+        return;
+      }
+      if (spec === "ter") {
+        let next = state.ast.clauses.filter((c) => !(c.field === "ter" && !c.negated && (c.op === ">=" || c.op === "<=")));
+        if (e.target.checked) next.push({ field: "ter", op: "<=", negated: false, value: 1 });
+        state.ast = canonicalizeAst({ ...state.ast, clauses: next });
+        state.page = 1;
+        state.dslDraft = serializeQuery(state.ast);
+        state.dslDirty = false;
+        refresh();
+        return;
+      }
+      const [field, op] = spec.split(":");
+      if (e.target.checked) setNumericBound(field, op, chk.dataset.ftogDef ?? "0");
+      else setNumericBound(field, op, "");
+    });
+  });
+
+  // Riskometer dual-thumb range bar
+  const rMinInp = container.querySelector("[data-risk-min]");
+  const rMaxInp = container.querySelector("[data-risk-max]");
+  const rFill = container.querySelector("[data-risk-fill]");
+  const rLbl = container.querySelector("[data-risk-label]");
+  const syncRiskVisual = (changed) => {
+    if (!rMinInp || !rMaxInp) return null;
+    let lo = Number(rMinInp.value);
+    let hi = Number(rMaxInp.value);
+    if (lo > hi) {
+      if (changed === "min") { hi = lo; rMaxInp.value = String(hi); }
+      else { lo = hi; rMinInp.value = String(lo); }
+    }
+    if (rFill) {
+      rFill.style.left = `${(lo / (RISK_LEVELS.length - 1)) * 100}%`;
+      rFill.style.width = `${((hi - lo) / (RISK_LEVELS.length - 1)) * 100}%`;
+    }
+    if (rLbl) {
+      rLbl.textContent = (lo === 0 && hi === RISK_LEVELS.length - 1)
+        ? "Any (Low → Very High)"
+        : (lo === hi ? RISK_LEVELS[lo] : `${RISK_LEVELS[lo]} → ${RISK_LEVELS[hi]}`);
+    }
+    return [lo, hi];
+  };
+  const applyRiskRange = (changed) => {
+    const pair = syncRiskVisual(changed);
+    if (!pair) return;
+    const [lo, hi] = pair;
+    if (lo === 0 && hi === RISK_LEVELS.length - 1) setClauseValues("riskLevel", [], false);
+    else setClauseValues("riskLevel", RISK_LEVELS.slice(lo, hi + 1), false);
+  };
+  rMinInp?.addEventListener("input", () => syncRiskVisual("min"));
+  rMaxInp?.addEventListener("input", () => syncRiskVisual("max"));
+  rMinInp?.addEventListener("change", () => applyRiskRange("min"));
+  rMaxInp?.addEventListener("change", () => applyRiskRange("max"));
+  container.querySelector("[data-risk-reset]")?.addEventListener("click", () => setClauseValues("riskLevel", [], false));
+
+  // Dual-thumb TER range bar synced with Min/Max number inputs
+  const terMinSl = container.querySelector("[data-ter-min]");
+  const terMaxSl = container.querySelector("[data-ter-max]");
+  const terFillEl = container.querySelector("[data-ter-fill]");
+  const terMinNum = container.querySelector(`input[data-num="ter:>="]`);
+  const terMaxNum = container.querySelector(`input[data-num="ter:<="]`);
+  const syncTerVisual = (changed) => {
+    if (!terMinSl || !terMaxSl) return null;
+    let lo = Number(terMinSl.value);
+    let hi = Number(terMaxSl.value);
+    if (lo > hi) {
+      if (changed === "min") { hi = lo; terMaxSl.value = String(hi); }
+      else { lo = hi; terMinSl.value = String(lo); }
+    }
+    if (terFillEl) {
+      terFillEl.style.left = `${(lo / 3) * 100}%`;
+      terFillEl.style.width = `${((hi - lo) / 3) * 100}%`;
+    }
+    if (terMinNum) terMinNum.value = lo > 0 ? lo.toFixed(2).replace(/\.00$/, "") : "";
+    if (terMaxNum) terMaxNum.value = hi < 3 ? hi.toFixed(2).replace(/\.00$/, "") : "";
+    return [lo, hi];
+  };
+  const applyTerRange = (changed) => {
+    const pair = syncTerVisual(changed);
+    if (!pair) return;
+    const [lo, hi] = pair;
+    let next = state.ast.clauses.filter((c) => !(c.field === "ter" && !c.negated && (c.op === ">=" || c.op === "<=")));
+    if (lo > 0) next.push({ field: "ter", op: ">=", negated: false, value: Number(lo.toFixed(2)) });
+    if (hi < 3) next.push({ field: "ter", op: "<=", negated: false, value: Number(hi.toFixed(2)) });
+    state.ast = canonicalizeAst({ ...state.ast, clauses: next });
+    state.page = 1;
+    state.dslDraft = serializeQuery(state.ast);
+    state.dslDirty = false;
+    refresh();
+  };
+  terMinSl?.addEventListener("input", () => syncTerVisual("min"));
+  terMaxSl?.addEventListener("input", () => syncTerVisual("max"));
+  terMinSl?.addEventListener("change", () => applyTerRange("min"));
+  terMaxSl?.addEventListener("change", () => applyTerRange("max"));
+
+  // Single-thumb sliders synced bidirectionally with their paired number inputs
+  container.querySelectorAll("[data-sync-slider]").forEach((sl) => {
+    const spec = sl.dataset.syncSlider;
+    const [field, op] = spec.split(":");
+    const pairedNum = container.querySelector(`input[data-num="${spec}"]`);
+    sl.addEventListener("input", () => {
+      if (pairedNum) pairedNum.value = sl.value;
+    });
+    sl.addEventListener("change", () => {
+      const val = Number(sl.value);
+      const min = Number(sl.min);
+      const isDefaultClear = (val === 0 && (field === "aum" || field === "history" || field.startsWith("beat") || field.startsWith("topHalf")))
+        || (val === min && (field === "ddm" || field === "alpha3y"));
+      setNumericBound(field, op, isDefaultClear ? "" : sl.value);
+    });
+    pairedNum?.addEventListener("input", () => {
+      if (pairedNum.value !== "" && Number.isFinite(Number(pairedNum.value))) {
+        sl.value = String(Math.min(Number(sl.max), Math.max(Number(sl.min), Number(pairedNum.value))));
+      }
     });
   });
 

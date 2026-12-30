@@ -313,8 +313,10 @@ function computeWeightedTer(holdings) {
 }
 
 function getDefaultVisibleSeriesIds() {
+  const lockedBaseIds = (ws.includedBases || []).filter((bid) => LOCKED_BASES.some((b) => b.id === bid && !b.refKey));
   if (Array.isArray(ws.visibleSeries)) {
-    return new Set([ws.activeId, ...ws.visibleSeries.filter(id => id === "ref" ? ws.reference !== "none" : ws.order.includes(id))]);
+    const allowed = new Set([...ws.order, "ref", ...lockedBaseIds]);
+    return new Set([ws.activeId, ...ws.visibleSeries.filter((id) => id === "ref" ? ws.reference !== "none" : allowed.has(id))]);
   }
   const out = new Set();
   if (ws.activeId) out.add(ws.activeId);
@@ -322,6 +324,7 @@ function getDefaultVisibleSeriesIds() {
     if (out.size >= 3) break;
     out.add(id);
   }
+  for (const bid of lockedBaseIds) out.add(bid);
   if (ws.reference && ws.reference !== "none") out.add("ref");
   return out;
 }
@@ -848,11 +851,21 @@ function wireBuilderAndControls(active) {
       if (!b) return;
       if (b.refKey) {
         ws.reference = e.target.checked ? b.refKey : "none";
+        if (Array.isArray(ws.visibleSeries)) {
+          const vs = new Set(ws.visibleSeries);
+          if (e.target.checked) vs.add("ref"); else vs.delete("ref");
+          ws.visibleSeries = Array.from(vs);
+        }
       } else {
         const cur = new Set(ws.includedBases || []);
         if (e.target.checked) cur.add(b.id);
         else cur.delete(b.id);
         ws.includedBases = Array.from(cur);
+        if (Array.isArray(ws.visibleSeries)) {
+          const vs = new Set(ws.visibleSeries);
+          if (e.target.checked) vs.add(b.id); else vs.delete(b.id);
+          ws.visibleSeries = Array.from(vs);
+        }
       }
       clearSimCache();
       persistWorkspace();
@@ -1388,7 +1401,7 @@ function renderAnalysisSections(active, activeValidation, E) {
               <button type="button" class="seg-btn${analysisRangeKey === r ? " active" : ""}" data-ar="${r}">${r.toUpperCase()}</button>
             `).join("")}
           </div>
-          <button type="button" class="btn btn-sm" id="btnToggleSeriesChooser">${seriesChooserOpen ? "Hide series" : `Show series (${visibleIds.size} of ${ws.order.length + (ws.reference !== "none" ? 1 : 0)})`}</button>
+          <button type="button" class="btn btn-sm" id="btnToggleSeriesChooser">${seriesChooserOpen ? "Hide series" : `Show series (${visibleIds.size} of ${ws.order.length + (ws.includedBases || []).length + (ws.reference !== "none" ? 1 : 0)})`}</button>
         </div>
       </div>
       ${seriesChooserOpen ? `
@@ -1400,10 +1413,20 @@ function renderAnalysisSections(active, activeValidation, E) {
                 ${escapeHtml(ws.portfolios[pid].name)}
               </label>
             `).join("")}
+            ${(ws.includedBases || []).map((bid) => {
+              const b = LOCKED_BASES.find((x) => x.id === bid && !x.refKey);
+              if (!b) return "";
+              return `
+                <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
+                  <input type="checkbox" data-vis-chk="${escapeHtml(bid)}" ${visibleIds.has(bid) ? "checked" : ""} style="accent-color:var(--accent);" />
+                  ${escapeHtml(b.label)} <span class="base-lock-badge">Lock</span>
+                </label>
+              `;
+            }).join("")}
             ${ws.reference !== "none" ? `
               <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
                 <input type="checkbox" data-vis-chk="ref" ${visibleIds.has("ref") ? "checked" : ""} style="accent-color:var(--accent);" />
-                Reference proxy
+                ${escapeHtml(REFERENCE_LABELS[ws.reference]?.shortLabel || "Reference proxy")}
               </label>
             ` : ""}
           </div>
@@ -1532,6 +1555,23 @@ function renderAnalysisSections(active, activeValidation, E) {
       dSeries.push({ id: "ref", label: REFERENCE_LABELS[ws.reference]?.label || ws.reference, values: rr.drawdownSeries, dashed: true, isRef: true });
     }
   }
+  const basePalette = ["#0d7a6f", "#b45309", "#6355b8", "#a63d60"];
+  (ws.includedBases || []).forEach((bid, bi) => {
+    if (!visibleIds.has(bid)) return;
+    const b = LOCKED_BASES.find((x) => x.id === bid && !x.refKey);
+    if (!b) return;
+    const br = simulateStrict({
+      holdings: b.holdings, seriesMap, meta: core.meta, byCode: core.byCode,
+      startIdx, endIdx: E, mode: ws.mode,
+      lumpRupees: ws.lumpRupees, monthlyRupees: ws.monthlyRupees, stepPct: ws.stepPct,
+      rebalance: ws.rebalance, financeEngine: F
+    });
+    if (br?.ok) {
+      const col = basePalette[bi % basePalette.length];
+      gSeries.push({ id: bid, label: `${b.label} (locked)`, values: br.values, dashed: true, color: col, width: 1.8 });
+      dSeries.push({ id: bid, label: `${b.label} (locked)`, values: br.drawdownSeries, dashed: true, color: col, width: 1.6 });
+    }
+  });
 
   renderLineChart(mount.querySelector("#labGrowthChart"), {
     title: ws.mode === "lumpsum" ? `Growth of ${fmtInr(ws.lumpRupees)}` : `Portfolio value (${ws.mode.toUpperCase()})`,
@@ -1703,6 +1743,8 @@ function renderCrashesLab(activeValidation, E) {
 
   const chosen = evals.find((x) => x.ev.id === selectedEventId) || evals[3] || evals[0];
 
+  const refLabel = ws.reference !== "none" ? (REFERENCE_LABELS[ws.reference]?.shortLabel || ws.reference) : "None";
+
   host.innerHTML = `
     <div class="panel" style="overflow:hidden;margin-bottom:14px;">
       <div class="table-scroll">
@@ -1713,7 +1755,8 @@ function renderCrashesLab(activeValidation, E) {
               <th>Months</th>
               <th class="num">Portfolio</th>
               <th class="num">Intra-event DD</th>
-              <th class="num">Reference</th>
+              <th>Reference used</th>
+              <th class="num">Ref return</th>
               <th>Recovery</th>
               <th class="num">Next 1Y</th>
               <th class="num">Next 3Y</th>
@@ -1726,6 +1769,7 @@ function renderCrashesLab(activeValidation, E) {
                 <td class="subtle">${formatMonthShort(ev.startMonth)} – ${formatMonthShort(ev.endMonth)}</td>
                 <td class="num ${typeof portEv.eventReturnPct === "number" && portEv.eventReturnPct < 0 ? "neg-val" : ""}">${portEv.eventReturnPct !== null ? fmtPct(portEv.eventReturnPct, { signed: true }) : `<span class="na-cell" data-tip="${escapeHtml(explainReason(portEv.reason, portEv.detail))}">—</span>`}</td>
                 <td class="num ${typeof portEv.minDrawdownPct === "number" && portEv.minDrawdownPct < 0 ? "neg-val" : ""}">${portEv.minDrawdownPct !== null ? fmtPct(portEv.minDrawdownPct) : "—"}</td>
+                <td class="subtle" title="${escapeHtml(ws.reference !== "none" ? (REFERENCE_LABELS[ws.reference]?.description || ws.reference) : "No reference selected")}">${escapeHtml(refLabel)}</td>
                 <td class="num ${typeof refEv?.eventReturnPct === "number" && refEv.eventReturnPct < 0 ? "neg-val" : ""}">${refEv?.eventReturnPct != null ? fmtPct(refEv.eventReturnPct, { signed: true }) : "—"}</td>
                 <td class="subtle">${portEv.status === "at_or_above_start" ? "At or above start (0 mo)" : (portEv.status === "recovered" ? `${portEv.recoveryMonthsFromEnd} mo (${formatMonthShort(portEv.recoveryMonth)})` : (portEv.status === "unrecovered" ? "Unrecovered through cutoff" : explainReason(portEv.reason, portEv.detail)))}</td>
                 <td class="num ${typeof portEv.followUp1YPct === "number" && portEv.followUp1YPct < 0 ? "neg-val" : ""}">${portEv.followUp1YPct !== null ? fmtPct(portEv.followUp1YPct, { signed: true }) : "—"}</td>

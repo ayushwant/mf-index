@@ -1361,3 +1361,193 @@ details.daily-disclosure[open] > summary { border-bottom: 1px solid var(--line);
   color: var(--ink-muted);
   flex-shrink: 0;
 }
+
+/* ===== v1.3 Range sliders & dual-thumb Riskometer / TER bar ===== */
+.range-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--line);
+  outline: none;
+  margin: 7px 0 4px;
+  cursor: pointer;
+}
+.range-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid var(--accent);
+  box-shadow: 0 1px 2px rgba(18, 36, 71, 0.14);
+  cursor: grab;
+  transition: transform 0.1s ease, background-color 0.1s ease;
+}
+.range-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.08);
+  background: var(--accent-wash);
+}
+.range-slider::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid var(--accent);
+  box-shadow: 0 1px 2px rgba(18, 36, 71, 0.14);
+  cursor: grab;
+}
+.range-slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px var(--accent-wash);
+}
+.dual-range {
+  position: relative;
+  height: 24px;
+  margin: 4px 0 2px;
+}
+.dual-range-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 4px;
+  border-radius: 999px;
+  background: var(--line);
+  pointer-events: none;
+}
+.dual-range-fill {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 4px;
+  border-radius: 999px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.dual-range input[type="range"] {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 100%;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  pointer-events: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.dual-range input[type="range"]::-webkit-slider-runnable-track {
+  background: transparent;
+  height: 4px;
+}
+.dual-range input[type="range"]::-moz-range-track {
+  background: transparent;
+  height: 4px;
+}
+.dual-range input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  pointer-events: auto;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid var(--accent);
+  box-shadow: 0 1px 2px rgba(18, 36, 71, 0.16);
+  cursor: grab;
+}
+.dual-range input[type="range"]::-webkit-slider-thumb:hover {
+  background: var(--accent-wash);
+  transform: scale(1.08);
+}
+.dual-range input[type="range"]::-moz-range-thumb {
+  pointer-events: auto;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid var(--accent);
+  box-shadow: 0 1px 2px rgba(18, 36, 71, 0.16);
+  cursor: grab;
+}
+.filter-tog-block {
+  border-top: 1px dashed var(--line);
+  padding-top: 7px;
+  margin-top: 7px;
+}
+.filter-tog-block:first-child {
+  border-top: none;
+  padding-top: 0;
+  margin-top: 0;
+}
+.filter-tog-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  min-height: 24px;
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+}
+.filter-tog-row label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+  color: var(--ink-secondary);
+}
+.filter-tog-row label:has(input:checked) {
+  color: var(--ink);
+}
+.filter-tog-row input[type="checkbox"] {
+  accent-color: var(--accent);
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  margin: 0;
+}
+.filter-tog-body {
+  padding: 2px 0 2px 21px;
+}
+.risk-range-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  margin-bottom: 2px;
+}
+.risk-range-ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+.slider-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ink-muted);
+  margin-top: 7px;
+}
+.slider-field-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 74px;
+  align-items: center;
+  gap: 8px;
+}
